@@ -1,0 +1,43 @@
+/** Palette mirrored from the website's globals.css (oklch tokens converted to hex). */
+export const palette = {
+  light: {
+    background: '#F7F7F8',
+    card: '#FFFFFF',
+    text: '#141416',
+    textMuted: '#5E6066',
+    border: '#D4D5D8',
+    muted: '#E8E9EB',
+    primary: '#0B57B5',
+    primarySoft: '#E3EDFA',
+    onPrimary: '#FFFFFF',
+    success: '#1A8F3C',
+    successSoft: '#E3F5E8',
+    warning: '#C99412',
+    warningSoft: '#FBF1D9',
+    danger: '#D42A2A',
+    dangerSoft: '#FBE4E4',
+    admin: '#C2570C',
+    adminSoft: '#FFEFE2',
+  },
+  dark: {
+    background: '#0E0E10',
+    card: '#17171A',
+    text: '#F0F0F2',
+    textMuted: '#9C9EA3',
+    border: '#2E2F33',
+    muted: '#222327',
+    primary: '#2F7FE0',
+    primarySoft: '#14263D',
+    onPrimary: '#FFFFFF',
+    success: '#2EAD55',
+    successSoft: '#12291A',
+    warning: '#E0AE2E',
+    warningSoft: '#2E2610',
+    danger: '#E04848',
+    dangerSoft: '#341616',
+    admin: '#F08A3E',
+    adminSoft: '#33200F',
+  },
+} as const
+
+export type Palette = { [K in keyof typeof palette.light]: string }

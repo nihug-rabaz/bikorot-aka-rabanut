@@ -62,7 +62,10 @@ function SignInContent() {
 
   // Already signed in (e.g. a stale error page, or returning user) -> go straight into the app.
   useEffect(() => {
-    if (status === "authenticated") router.replace(callbackUrl)
+    if (status !== "authenticated") return
+    // API routes (e.g. the mobile app's sign-in bridge) need a full page load, not a client-side transition.
+    if (callbackUrl.startsWith("/api/")) window.location.replace(callbackUrl)
+    else router.replace(callbackUrl)
   }, [status, callbackUrl, router])
 
   if (status === "loading" || status === "authenticated") {
