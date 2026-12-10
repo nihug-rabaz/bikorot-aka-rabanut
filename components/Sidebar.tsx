@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import Image from "next/image"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { useTheme } from "next-themes"
 import { signOut, useSession } from "next-auth/react"
 import {
@@ -10,6 +10,7 @@ import {
   FileDown,
   FilePlus2,
   History,
+  Loader2,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -26,6 +27,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { useIsMobile } from "@/hooks/use-mobile"
 import { NEW_AUDIT_PATH, useNavigationGuard } from "@/app/lib/navigation/use-navigation-guard"
 import { navLog } from "@/app/lib/navigation/log"
+import { usePendingPath } from "@/components/navigation/route-progress"
 
 export const SIDEBAR_WIDTH = "15rem"
 
@@ -58,12 +60,14 @@ function Brand() {
 function NavButton({
   item,
   active,
+  pending,
   disabled,
   onClick,
   tone = "default",
 }: {
   item: Pick<NavItem, "label" | "icon">
   active?: boolean
+  pending?: boolean
   disabled?: boolean
   onClick: () => void
   tone?: "default" | "admin"
@@ -75,19 +79,23 @@ function NavButton({
       disabled={disabled}
       onClick={onClick}
       aria-current={active ? "page" : undefined}
+      aria-busy={pending || undefined}
       className={cn(
-        "relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-right text-sm font-medium transition-colors",
+        "relative flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-right text-sm font-medium transition-[color,background-color,transform] active:scale-[0.98]",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
         active
           ? tone === "admin"
             ? "bg-orange-100 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300"
             : "bg-primary/10 text-primary"
-          : "text-muted-foreground hover:bg-muted hover:text-foreground",
+          : pending
+            ? "bg-muted text-foreground"
+            : "text-muted-foreground hover:bg-muted hover:text-foreground",
       )}
     >
       {active && <span aria-hidden className="absolute inset-y-2 right-0 w-1 rounded-l-full bg-current" />}
       <Icon className="size-5 shrink-0" aria-hidden />
       <span className="truncate">{item.label}</span>
+      {pending && <Loader2 className="ms-auto size-4 shrink-0 animate-spin text-primary" aria-label="טוען" />}
     </button>
   )
 }
@@ -96,6 +104,15 @@ function NavLinks({ pathname, onNavigate }: { pathname: string; onNavigate?: () 
   const { data: session } = useSession()
   const isAdmin = (session?.user as { role?: string } | undefined)?.role === "ADMIN"
   const { isSaving, requestAction, requestNavigation } = useNavigationGuard()
+  const pendingPath = usePendingPath()
+  const router = useRouter()
+
+  // Prefetch every destination so the loading screen (and often the page) is
+  // already in the client cache when the user taps an item.
+  useEffect(() => {
+    for (const item of [...mainItems, ...(isAdmin ? adminItems : [])]) router.prefetch(item.href)
+    router.prefetch("/settings")
+  }, [isAdmin, router])
 
   const go = (href: string) => {
     const trigger = href === NEW_AUDIT_PATH ? "new-audit" : "sidebar"
@@ -108,7 +125,14 @@ function NavLinks({ pathname, onNavigate }: { pathname: string; onNavigate?: () 
     <nav className="flex flex-1 flex-col gap-6 overflow-y-auto" aria-label="ניווט ראשי">
       <div className="space-y-1">
         {mainItems.map((item) => (
-          <NavButton key={item.href} item={item} active={item.match(pathname)} disabled={isSaving} onClick={() => go(item.href)} />
+          <NavButton
+            key={item.href}
+            item={item}
+            active={item.match(pathname)}
+            pending={pendingPath === item.href}
+            disabled={isSaving}
+            onClick={() => go(item.href)}
+          />
         ))}
       </div>
 
@@ -121,6 +145,7 @@ function NavLinks({ pathname, onNavigate }: { pathname: string; onNavigate?: () 
               item={item}
               tone="admin"
               active={item.match(pathname)}
+              pending={pendingPath === item.href}
               disabled={isSaving}
               onClick={() => go(item.href)}
             />
@@ -155,7 +180,7 @@ function ThemeToggle() {
     <button
       type="button"
       onClick={() => setTheme(isDark ? "light" : "dark")}
-      className="flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+      className="flex size-9 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-[color,background-color,transform] hover:bg-muted hover:text-foreground active:scale-90"
       aria-label={isDark ? "מעבר למצב בהיר" : "מעבר למצב כהה"}
       title={isDark ? "מצב בהיר" : "מצב כהה"}
     >
@@ -167,6 +192,8 @@ function ThemeToggle() {
 function UserFooter({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
   const { data: session } = useSession()
   const { isSaving, requestAction, requestNavigation } = useNavigationGuard()
+  const pendingPath = usePendingPath()
+  const [signingOut, setSigningOut] = useState(false)
   if (!session) return null
 
   const name = session.user?.name ?? ""
@@ -178,6 +205,7 @@ function UserFooter({ pathname, onNavigate }: { pathname: string; onNavigate?: (
       <NavButton
         item={{ label: "הגדרות", icon: Settings }}
         active={settingsActive}
+        pending={pendingPath === "/settings"}
         disabled={isSaving}
         onClick={() => {
           requestNavigation("/settings", { trigger: "sidebar" })
@@ -203,21 +231,26 @@ function UserFooter({ pathname, onNavigate }: { pathname: string; onNavigate?: (
         <ThemeToggle />
         <button
           type="button"
-          disabled={isSaving}
+          disabled={isSaving || signingOut}
           onClick={() => {
             navLog("Sidebar", "sign out clicked")
             requestAction(
               async () => {
-                await signOut({ callbackUrl: "/auth/signin" })
+                setSigningOut(true)
+                try {
+                  await signOut({ callbackUrl: "/auth/signin" })
+                } catch {
+                  setSigningOut(false)
+                }
               },
               { trigger: "signout", label: "התנתקות" },
             )
           }}
-          className="flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
+          className="flex size-9 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-[color,background-color,transform] hover:bg-destructive/10 hover:text-destructive active:scale-90 disabled:opacity-50"
           aria-label="התנתקות"
           title="התנתקות"
         >
-          <LogOut className="size-4" />
+          {signingOut ? <Loader2 className="size-4 animate-spin" /> : <LogOut className="size-4" />}
         </button>
       </div>
     </div>
@@ -236,7 +269,7 @@ export function Sidebar() {
           <button
             type="button"
             onClick={() => setSheetOpen(true)}
-            className="flex size-10 items-center justify-center rounded-lg transition-colors hover:bg-muted"
+            className="flex size-10 cursor-pointer items-center justify-center rounded-lg transition-[background-color,transform] hover:bg-muted active:scale-90"
             aria-label="פתיחת תפריט"
           >
             <Menu className="size-5" />

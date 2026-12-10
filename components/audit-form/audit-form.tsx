@@ -508,15 +508,22 @@ export function AuditForm({
   }, [discardLocal, isDirty, performSave, registerForm, resetForFresh])
 
   const handleSave = () => {
-    startTransition(() => {
-      void performSave(true)
+    if (isPending) return
+    // Await the save inside the transition so the button stays in its "saving" state until it finishes.
+    startTransition(async () => {
+      await performSave(true)
     })
   }
 
   const handleUnlockAndEdit = () => {
-    if (!auditId) return
-    startTransition(() => {
-      toggleAuditLock(auditId, true).then(() => router.refresh())
+    if (!auditId || isPending) return
+    startTransition(async () => {
+      try {
+        await toggleAuditLock(auditId, true)
+        router.refresh()
+      } catch {
+        toast.error("לא ניתן היה לפתוח את הביקורת לעריכה")
+      }
     })
   }
 
@@ -584,11 +591,11 @@ export function AuditForm({
         <footer className="sticky bottom-0 border-t border-border bg-card px-4 py-4 shadow-lg">
           <Button
             onClick={handleUnlockAndEdit}
-            disabled={isPending}
+            loading={isPending}
             size="lg"
             className="w-full gap-2 text-lg font-bold py-6"
           >
-            <Pencil className="size-6" aria-hidden="true" />
+            {!isPending && <Pencil className="size-6" aria-hidden="true" />}
             <span>{isPending ? "מעביר לעריכה..." : "ערוך"}</span>
           </Button>
         </footer>
@@ -603,12 +610,12 @@ export function AuditForm({
           rightAction={
             <Button
               onClick={handleSave}
-              disabled={isPending}
+              loading={isPending}
               className="gap-2 text-base font-medium"
               size="lg"
               variant="outline"
             >
-              <Save className="size-5" aria-hidden="true" />
+              {!isPending && <Save className="size-5" aria-hidden="true" />}
               <span>{isPending ? "שומר..." : "שמור"}</span>
             </Button>
           }

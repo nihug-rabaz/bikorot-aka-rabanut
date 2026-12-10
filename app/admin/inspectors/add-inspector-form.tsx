@@ -56,8 +56,8 @@ export function AddInspectorForm() {
                         </option>
                     ))}
                 </select>
-                <Button type="submit" className="gap-2 px-6" disabled={isPending}>
-                    <UserPlus className="size-4" />
+                <Button type="submit" className="gap-2 px-6" loading={isPending}>
+                    {!isPending && <UserPlus className="size-4" />}
                     {isPending ? "שומר..." : "הוסף"}
                 </Button>
             </div>

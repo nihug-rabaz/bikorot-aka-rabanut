@@ -116,7 +116,7 @@ export default async function DashboardPage() {
             </div>
             <Link
               href="/audit/new"
-              className="inline-flex h-11 items-center justify-center gap-2 self-start rounded-xl bg-white px-5 text-sm font-bold text-primary shadow-sm transition-all hover:shadow-md sm:self-auto"
+              className="inline-flex h-11 items-center justify-center gap-2 self-start rounded-xl bg-white px-5 text-sm font-bold text-primary shadow-sm transition-all hover:shadow-md active:scale-[0.97] sm:self-auto"
             >
               <FilePlus2 className="size-4" />
               ביקורת חדשה
@@ -132,7 +132,7 @@ export default async function DashboardPage() {
             <Link
               key={s.label}
               href={s.href}
-              className="group rounded-2xl border bg-card p-4 transition-all hover:-translate-y-px hover:shadow-md sm:p-5"
+              className="group rounded-2xl border bg-card p-4 transition-all hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.98] sm:p-5"
             >
               <div className="flex items-start justify-between gap-2">
                 <span className="text-xs font-semibold text-muted-foreground sm:text-sm">{s.label}</span>
@@ -204,7 +204,7 @@ export default async function DashboardPage() {
                       key={q.href}
                       href={q.href}
                       className={cn(
-                        "group flex flex-col gap-3 rounded-2xl border p-4 transition-all hover:-translate-y-px hover:shadow-md",
+                        "group flex flex-col gap-3 rounded-2xl border p-4 transition-all hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.98]",
                         q.primary ? "border-primary/30 bg-primary/5" : "bg-card",
                         q.admin && "border-orange-200 bg-orange-50/60 dark:border-orange-500/20 dark:bg-orange-500/5",
                       )}
@@ -235,7 +235,7 @@ export default async function DashboardPage() {
                 <ul className="divide-y rounded-2xl border bg-card">
                   {myAudits.slice(0, 5).map((a) => (
                     <li key={a.id}>
-                      <Link href={`/audit/${a.id}`} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50">
+                      <Link href={`/audit/${a.id}`} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50 active:bg-muted">
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold">{a.unitName || "ללא שם יחידה"}</p>
                           <p className="text-xs text-muted-foreground">עודכן {formatRelative(a.updatedAt)}</p>

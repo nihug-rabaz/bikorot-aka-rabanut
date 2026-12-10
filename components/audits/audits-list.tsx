@@ -6,8 +6,10 @@ import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import {
-  Search, Share2, Play, Trash2, FileText, Lock, Unlock, Clock, CheckCircle2
+  Search, Share2, Play, Trash2, FileText, Lock, Unlock, Clock, CheckCircle2, Loader2
 } from "lucide-react"
+import { toast } from "sonner"
+import { startRouteProgress } from "@/components/navigation/route-progress"
 import { cn } from "@/lib/utils"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -59,8 +61,32 @@ interface AuditsListProps {
 export function AuditsList({ audits, allInspectors }: AuditsListProps) {
   const [search, setSearch] = useState("")
   const [isPending, startTransition] = useTransition()
+  const [busy, setBusy] = useState<{ id: string; action: string } | null>(null)
   const [auditToDelete, setAuditToDelete] = useState<AuditWithInspectors | null>(null)
   const router = useRouter()
+
+  /** Runs a server action for one row, keeping that row's button spinning until the refreshed data arrives. */
+  const runRowAction = (
+    audit: AuditWithInspectors,
+    action: string,
+    fn: () => Promise<unknown>,
+    messages: { success?: string; error: string },
+  ) => {
+    setBusy({ id: audit.id, action })
+    startTransition(async () => {
+      try {
+        await fn()
+        if (messages.success) toast.success(messages.success)
+      } catch {
+        toast.error(messages.error)
+      } finally {
+        setBusy(null)
+      }
+    })
+  }
+
+  const isBusy = (audit: AuditWithInspectors, action?: string) =>
+    busy?.id === audit.id && (!action || busy.action === action)
 
   const handleAction = (e: React.MouseEvent, type: string, audit: AuditWithInspectors) => {
     e.preventDefault()
@@ -69,19 +95,26 @@ export function AuditsList({ audits, allInspectors }: AuditsListProps) {
 
     switch (type) {
       case "toggleLock":
-        startTransition(() => {
-          toggleAuditLock(audit.id, audit.isLocked)
+        runRowAction(audit, "toggleLock", () => toggleAuditLock(audit.id, audit.isLocked), {
+          success: audit.isLocked ? "הביקורת נפתחה לעריכה" : "הביקורת ננעלה",
+          error: "שינוי הנעילה נכשל",
         })
         break
       case "resume":
-        startTransition(() => {
-          resumeAudit(audit.id).then(() => {
+        runRowAction(
+          audit,
+          "resume",
+          async () => {
+            await resumeAudit(audit.id)
+            startRouteProgress(`/audit/${audit.id}`)
             router.push(`/audit/${audit.id}`)
-          })
-        })
+          },
+          { error: "לא ניתן היה להחזיר את הביקורת לטיוטה" },
+        )
         break
       case "export":
         window.open(`/api/export/${audit.id}`, "_blank")
+        toast.info("מכין קובץ Word להורדה…")
         break
       case "share":
         break
@@ -116,7 +149,7 @@ export function AuditsList({ audits, allInspectors }: AuditsListProps) {
     return { openAudits: open, closedAudits: closed }
   }, [audits, search])
 
-  const RenderAuditGroup = ({ title, items, icon: Icon, badgeColor, showResume }: { title: string; items: AuditWithInspectors[]; icon: any; badgeColor: string; showResume: boolean }) => (
+  const renderAuditGroup = ({ title, items, icon: Icon, badgeColor, showResume }: { title: string; items: AuditWithInspectors[]; icon: any; badgeColor: string; showResume: boolean }) => (
     <div className="space-y-4">
       <div className="flex items-center gap-2 border-b pb-2 px-1">
         <Icon className={cn("size-5", badgeColor)} />
@@ -131,8 +164,10 @@ export function AuditsList({ audits, allInspectors }: AuditsListProps) {
               "group transition-all hover:shadow-md border-r-4",
               audit.status === "DRAFT" ? "border-r-orange-400" : "border-r-green-500",
               !audit.isLocked && audit.status !== "DRAFT" && "bg-muted/40",
-              audit.isLocked && "opacity-80 bg-slate-50 dark:bg-muted/40"
+              audit.isLocked && "opacity-80 bg-slate-50 dark:bg-muted/40",
+              isBusy(audit, "delete") && "pointer-events-none opacity-50"
             )}
+            aria-busy={isBusy(audit) || undefined}
           >
             <CardContent className="p-4">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -178,7 +213,11 @@ export function AuditsList({ audits, allInspectors }: AuditsListProps) {
                         title="הוסף/הסר מבקרים"
                         disabled={isPending}
                       >
-                        <Share2 className="size-4 text-blue-600" />
+                        {isBusy(audit, "inspectors") ? (
+                          <Loader2 className="size-4 animate-spin text-blue-600" />
+                        ) : (
+                          <Share2 className="size-4 text-blue-600" />
+                        )}
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start" onClick={(e) => e.stopPropagation()}>
@@ -193,7 +232,10 @@ export function AuditsList({ audits, allInspectors }: AuditsListProps) {
                               const nextIds = isOnAudit
                                 ? audit.inspectors.filter((i) => i.id !== inspector.id).map((i) => i.id)
                                 : [...audit.inspectors.map((i) => i.id), inspector.id]
-                              startTransition(() => setAuditInspectors(audit.id, nextIds))
+                              runRowAction(audit, "inspectors", () => setAuditInspectors(audit.id, nextIds), {
+                                success: isOnAudit ? `${inspector.name} הוסר מהביקורת` : `${inspector.name} נוסף לביקורת`,
+                                error: "עדכון המבקרים נכשל",
+                              })
                             }}
                           >
                             {inspector.name}
@@ -212,7 +254,11 @@ export function AuditsList({ audits, allInspectors }: AuditsListProps) {
                       title="המשך ביקורת (חזרה לטיוטה)"
                       disabled={isPending}
                     >
-                      <Play className="size-4 text-green-600" />
+                      {isBusy(audit, "resume") ? (
+                        <Loader2 className="size-4 animate-spin text-green-600" />
+                      ) : (
+                        <Play className="size-4 text-green-600" />
+                      )}
                     </Button>
                   )}
 
@@ -235,7 +281,9 @@ export function AuditsList({ audits, allInspectors }: AuditsListProps) {
                     title={audit.isLocked ? "פתח לעריכה" : "סגור לעריכה"}
                     disabled={isPending}
                   >
-                    {audit.isLocked ? (
+                    {isBusy(audit, "toggleLock") ? (
+                      <Loader2 className="size-4 animate-spin text-muted-foreground" />
+                    ) : audit.isLocked ? (
                       <Lock className="size-4 text-red-500" />
                     ) : (
                       <Unlock className="size-4 text-green-500" />
@@ -254,7 +302,11 @@ export function AuditsList({ audits, allInspectors }: AuditsListProps) {
                     }}
                     disabled={isPending}
                   >
-                    <Trash2 className="size-4 text-destructive" />
+                    {isBusy(audit, "delete") ? (
+                      <Loader2 className="size-4 animate-spin text-destructive" />
+                    ) : (
+                      <Trash2 className="size-4 text-destructive" />
+                    )}
                   </Button>
                 </div>
               </div>
@@ -286,23 +338,23 @@ export function AuditsList({ audits, allInspectors }: AuditsListProps) {
       ) : (
         <div className="space-y-12">
           {openAudits.length > 0 && (
-            <RenderAuditGroup
-              title="ביקורות פתוחות (טיוטה)"
-              items={openAudits}
-              icon={Clock}
-              badgeColor="text-orange-500"
-              showResume={false}
-            />
+            renderAuditGroup({
+              title: "ביקורות פתוחות (טיוטה)",
+              items: openAudits,
+              icon: Clock,
+              badgeColor: "text-orange-500",
+              showResume: false,
+            })
           )}
 
           {closedAudits.length > 0 && (
-            <RenderAuditGroup
-              title="ביקורות סגורות"
-              items={closedAudits}
-              icon={CheckCircle2}
-              badgeColor="text-green-600"
-              showResume={true}
-            />
+            renderAuditGroup({
+              title: "ביקורות סגורות",
+              items: closedAudits,
+              icon: CheckCircle2,
+              badgeColor: "text-green-600",
+              showResume: true,
+            })
           )}
         </div>
       )}
@@ -332,10 +384,12 @@ export function AuditsList({ audits, allInspectors }: AuditsListProps) {
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => {
                 if (!auditToDelete) return
-                startTransition(() => {
-                  deleteAudit(auditToDelete.id)
-                })
+                const target = auditToDelete
                 setAuditToDelete(null)
+                runRowAction(target, "delete", () => deleteAudit(target.id), {
+                  success: "הביקורת נמחקה",
+                  error: "מחיקת הביקורת נכשלה",
+                })
               }}
             >
               מחיקה

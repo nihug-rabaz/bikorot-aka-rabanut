@@ -117,15 +117,24 @@ export function FormEditorClient({ categories }: FormEditorClientProps) {
   ) => async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const formData = new FormData(event.currentTarget)
+    // Mark the clicked submit button so it shows a spinner (see [data-loading] in globals.css).
+    const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLElement | null
+    submitter?.setAttribute("data-loading", "true")
 
     startTransition(async () => {
-      const result = await action(formData)
-      if (!result.ok) {
-        toast.error(result.error ?? "הפעולה נכשלה.", { duration: 2000 })
-        return
+      try {
+        const result = await action(formData)
+        if (!result.ok) {
+          toast.error(result.error ?? "הפעולה נכשלה.", { duration: 2000 })
+          return
+        }
+        toast.success(result.message ?? fallbackSuccessMessage, { duration: 2000 })
+        router.refresh()
+      } catch {
+        toast.error("הפעולה נכשלה.", { duration: 2000 })
+      } finally {
+        submitter?.removeAttribute("data-loading")
       }
-      toast.success(result.message ?? fallbackSuccessMessage, { duration: 2000 })
-      router.refresh()
     })
   }
 

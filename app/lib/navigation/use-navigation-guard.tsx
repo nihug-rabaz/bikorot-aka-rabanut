@@ -13,6 +13,7 @@ import {
 import { usePathname, useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { navLog } from "./log"
+import { startRouteProgress } from "@/components/navigation/route-progress"
 
 type NavigationTrigger = "sidebar" | "back" | "url" | "new-audit" | "beforeunload" | "signout"
 
@@ -77,6 +78,7 @@ export function NavigationGuardProvider({ children }: { children: ReactNode }) {
     (target: string, trigger: NavigationTrigger) => {
       const route = trigger === "new-audit" ? withFreshIntent(target) : target
       navLog("NavGuard", "navigate", { route, trigger })
+      startRouteProgress(route)
       router.push(route)
     },
     [router],

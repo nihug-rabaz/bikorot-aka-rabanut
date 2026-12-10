@@ -47,7 +47,7 @@ export function AuditRowCard({ audit, showExport = true }: { audit: AuditRow; sh
   return (
     <div
       className={cn(
-        "group relative flex items-center gap-4 rounded-xl border bg-card p-4 transition-all hover:-translate-y-px hover:border-primary/30 hover:shadow-md",
+        "group relative flex items-center gap-4 rounded-xl border bg-card p-4 transition-all hover:-translate-y-px hover:border-primary/30 hover:shadow-md active:translate-y-0 active:scale-[0.99]",
       )}
     >
       <div

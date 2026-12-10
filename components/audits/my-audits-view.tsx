@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { usePathname, useRouter } from "next/navigation"
+import { usePathname } from "next/navigation"
 import { FileCheck2, FilePenLine, Inbox, Layers, Search } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
@@ -17,7 +17,6 @@ const TABS: { id: Tab; label: string; icon: typeof FilePenLine }[] = [
 ]
 
 export function MyAuditsView({ audits, initialTab }: { audits: AuditRow[]; initialTab: Tab }) {
-  const router = useRouter()
   const pathname = usePathname()
   const [tab, setTab] = useState<Tab>(initialTab)
   const [query, setQuery] = useState("")
@@ -51,7 +50,8 @@ export function MyAuditsView({ audits, initialTab }: { audits: AuditRow[]; initi
 
   const selectTab = (next: Tab) => {
     setTab(next)
-    router.replace(`${pathname}?tab=${next}`, { scroll: false })
+    // Update the URL without a server round-trip; the list is filtered on the client already.
+    window.history.replaceState(window.history.state, "", `${pathname}?tab=${next}`)
   }
 
   return (
