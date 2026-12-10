@@ -51,7 +51,7 @@ export function AppText({
   return (
     <Text
       numberOfLines={numberOfLines}
-      style={[textStyles[variant], { color: color ?? (muted ? colors.textMuted : colors.text), textAlign: 'right' }, style]}>
+      style={[textStyles[variant], styles.text, { color: color ?? (muted ? colors.textMuted : colors.text) }, style]}>
       {children}
     </Text>
   )
@@ -237,6 +237,9 @@ export function ErrorBanner({ message, onRetry }: { message: string; onRetry?: (
 }
 
 const styles = StyleSheet.create({
+  // 'auto' = natural alignment: follows the RTL layout (right side). An explicit 'right' is
+  // mirrored to the left by React Native when RTL is on, so never hard-code it for text.
+  text: { textAlign: 'auto', writingDirection: 'rtl' },
   card: { borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, padding: 16 },
   button: {
     minHeight: 44,
