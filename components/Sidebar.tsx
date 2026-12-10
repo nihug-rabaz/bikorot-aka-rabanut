@@ -2,12 +2,12 @@
 
 import { useState } from "react"
 import { usePathname } from "next/navigation"
-import { FileDown, FilePlus, History, Menu, LogIn, LogOut, User, Users, SlidersHorizontal } from "lucide-react" // הוספנו אייקונים
+import { FileDown, FilePlus, History, Menu, LogOut, User, Users, SlidersHorizontal } from "lucide-react" // הוספנו אייקונים
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { useIsMobile } from "@/hooks/use-mobile"
-import { signIn, signOut, useSession } from "next-auth/react" // הוספנו את ה-Auth
+import { signOut, useSession } from "next-auth/react" // הוספנו את ה-Auth
 import { useNavigationGuard } from "@/app/lib/navigation/use-navigation-guard"
 import { navLog } from "@/app/lib/navigation/log"
 
@@ -37,7 +37,7 @@ function AuthButtons() {
           onClick={() => {
             navLog("Sidebar", "sign out clicked")
             requestAction(async () => {
-              await signOut()
+              await signOut({ callbackUrl: "/auth/signin" })
             }, { trigger: "signout", label: "התנתקות" })
           }}
         >
@@ -48,24 +48,8 @@ function AuthButtons() {
     )
   }
 
-  return (
-    <div className="border-t pt-4 mt-auto">
-      <Button
-        variant="default"
-        className="w-full justify-start gap-3"
-        disabled={isSaving}
-        onClick={() => {
-          navLog("Sidebar", "sign in clicked")
-          requestAction(async () => {
-            await signIn("google")
-          }, { trigger: "signout", label: "התחברות" })
-        }}
-      >
-        <LogIn className="size-5" />
-        {isSaving ? "שומר..." : "התחבר עם גוגל"}
-      </Button>
-    </div>
-  )
+  // Signed-out users never see the sidebar (see AppShell); nothing to render here.
+  return null
 }
 
 function NavLinks({

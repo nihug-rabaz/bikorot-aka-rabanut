@@ -10,7 +10,14 @@ const nextConfig = {
   },
 }
 
+const isAuthPath = (url) => url.pathname.startsWith("/api/") || url.pathname.startsWith("/auth")
+
 const runtimeCaching = [
+  {
+    // Never cache auth flows / API responses (OAuth callbacks, sessions, sign-in errors)
+    handler: "NetworkOnly",
+    urlPattern: ({ url }) => isAuthPath(url),
+  },
   {
     handler: "StaleWhileRevalidate",
     urlPattern: ({ request }) =>
