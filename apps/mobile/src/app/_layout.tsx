@@ -1,10 +1,11 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { I18nManager, View } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { AuthProvider, useAuth } from '@/auth/auth-context'
+import { applyUpdateOnLaunch } from '@/lib/updates'
 import { AppText, Button, EmptyState } from '@/components/ui'
 import { SessionServices } from '@/offline/services'
 import { AppLockGate } from '@/security/app-lock'
@@ -22,10 +23,16 @@ SplashScreen.preventAutoHideAsync()
 function RootNavigator() {
   const { state, restore } = useAuth()
   const { colors, scheme } = useAppTheme()
+  // Keep the splash up while checking for an OTA update (restarts into it if one is found).
+  const [updateChecked, setUpdateChecked] = useState(false)
 
   useEffect(() => {
-    if (state.status !== 'loading') void SplashScreen.hideAsync()
-  }, [state.status])
+    applyUpdateOnLaunch().finally(() => setUpdateChecked(true))
+  }, [])
+
+  useEffect(() => {
+    if (state.status !== 'loading' && updateChecked) void SplashScreen.hideAsync()
+  }, [state.status, updateChecked])
 
   const navTheme = scheme === 'dark' ? DarkTheme : DefaultTheme
   const theme = {
@@ -33,7 +40,7 @@ function RootNavigator() {
     colors: { ...navTheme.colors, background: colors.background, card: colors.card, text: colors.text, primary: colors.primary, border: colors.border },
   }
 
-  if (state.status === 'loading') return <View style={{ flex: 1, backgroundColor: colors.background }} />
+  if (state.status === 'loading' || !updateChecked) return <View style={{ flex: 1, backgroundColor: colors.background }} />
 
   if (state.status === 'offline') {
     return (

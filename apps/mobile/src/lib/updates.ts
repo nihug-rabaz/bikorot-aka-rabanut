@@ -26,3 +26,31 @@ export async function checkAndFetchUpdate(): Promise<UpdateCheck> {
 }
 
 export const applyUpdate = () => Updates.reloadAsync()
+
+/**
+ * On every cold start: if a newer OTA update exists, download it and restart into it right away,
+ * while the splash screen is still showing. Gives up after `timeoutMs` (slow or no connection) and
+ * opens the current version; an update still downloading then applies on the next launch.
+ */
+export async function applyUpdateOnLaunch(timeoutMs = 6000) {
+  if (__DEV__ || !Updates.isEnabled) return
+  let timedOut = false
+  const timeout = new Promise<void>((resolve) =>
+    setTimeout(() => {
+      timedOut = true
+      resolve()
+    }, timeoutMs),
+  )
+  const update = (async () => {
+    try {
+      const check = await Updates.checkForUpdateAsync()
+      if (!check.isAvailable) return
+      const fetched = await Updates.fetchUpdateAsync()
+      // Never restart under the user once the app is already showing.
+      if (fetched.isNew && !timedOut) await Updates.reloadAsync()
+    } catch {
+      // Offline or server unavailable: start normally.
+    }
+  })()
+  await Promise.race([update, timeout])
+}
