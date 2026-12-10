@@ -7,6 +7,7 @@ import { Screen, SkeletonList } from '@/components/screen'
 import { SystemDashboardView } from '@/components/system-dashboard'
 import { AppText, Button, Card, EmptyState, ErrorBanner, Icon, Segmented, type IconName } from '@/components/ui'
 import { greeting } from '@/lib/format'
+import { formatHebrewDate, formatLongGregorian } from '@/lib/hebrew-date'
 import { useFocusData } from '@/lib/use-async'
 import { useUser } from '@/auth/auth-context'
 import { useOutbox, withPending } from '@/offline/outbox'
@@ -57,6 +58,20 @@ export default function HomeScreen() {
 
   return (
     <Screen title={`${greeting()}${firstName ? `, ${firstName}` : ''}`} subtitle="ביקורת אכ״א · הרבנות הצבאית" refreshing={refreshing} onRefresh={refresh}>
+      <View style={[styles.dateStrip, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <View style={[styles.dateIcon, { backgroundColor: colors.primarySoft }]}>
+          <Icon name="calendar" size={18} color={colors.primary} />
+        </View>
+        <View style={{ flex: 1, gap: 1 }}>
+          <AppText variant="label" style={{ fontSize: 16 }}>
+            {formatHebrewDate(new Date())}
+          </AppText>
+          <AppText variant="caption" muted>
+            {formatLongGregorian(new Date())}
+          </AppText>
+        </View>
+      </View>
+
       {error && !data ? <ErrorBanner message={error} onRetry={mine.refresh} /> : null}
 
       <Pressable
@@ -172,6 +187,8 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  dateStrip: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, marginTop: -4 },
+  dateIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   hero: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 20, borderRadius: 20 },
   heroIcon: { width: 52, height: 52, borderRadius: 26, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   reminder: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 14, borderWidth: 1 },

@@ -29,7 +29,11 @@ export function InspectorRoleMenu({ inspectorId, currentRole }: InspectorRoleMen
     if (role === currentRole || isPending) return
     startTransition(async () => {
       try {
-        await updateInspectorRole(inspectorId, role)
+        const result = await updateInspectorRole(inspectorId, role)
+        if (!result.ok) {
+          toast.error(result.error ?? "עדכון ההרשאה נכשל")
+          return
+        }
         router.refresh()
         toast.success(`ההרשאה עודכנה ל${getInspectorRoleLabel(role)}`)
       } catch {

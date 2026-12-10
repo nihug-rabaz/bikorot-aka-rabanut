@@ -11,6 +11,8 @@ export type AuditRow = {
   status: string
   isLocked: boolean
   isMine: boolean
+  /** The viewer created this audit (creators and admins may delete it). */
+  isCreator: boolean
   creatorName: string | null
   inspectors: { id: string; name: string }[]
 }
@@ -68,6 +70,7 @@ export function serializeAudit(a: AuditWithRelations, inspectorId?: string | nul
     status: a.status ?? "DRAFT",
     isLocked: a.isLocked ?? false,
     isMine: !!inspectorId && (a.creatorId === inspectorId || a.inspectors.some((i) => i.id === inspectorId)),
+    isCreator: !!inspectorId && a.creatorId === inspectorId,
     creatorName: a.creator?.name ?? null,
     inspectors: inspectors.map((i) => ({ id: i.id, name: i.name })),
   }

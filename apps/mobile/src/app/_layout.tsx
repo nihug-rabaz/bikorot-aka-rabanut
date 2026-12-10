@@ -6,6 +6,7 @@ import { I18nManager, View } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { AuthProvider, useAuth } from '@/auth/auth-context'
 import { applyUpdateOnLaunch } from '@/lib/updates'
+import { ActionSheetHost } from '@/components/sheet'
 import { AppText, Button, EmptyState } from '@/components/ui'
 import { SessionServices } from '@/offline/services'
 import { AppLockGate } from '@/security/app-lock'
@@ -70,11 +71,15 @@ function RootNavigator() {
           <Stack.Screen name="audit/[id]" options={{ headerShown: true, title: '', headerBackTitle: 'חזרה' }} />
           <Stack.Screen name="pending" options={{ headerShown: true, title: 'פעולות ממתינות', headerBackTitle: 'חזרה' }} />
           <Stack.Screen name="notifications" options={{ headerShown: true, title: 'הודעות', headerBackTitle: 'חזרה' }} />
+          <Stack.Screen name="admin/inspectors" options={{ headerShown: true, title: 'ניהול מבקרים', headerBackTitle: 'חזרה' }} />
+          <Stack.Screen name="admin/form" options={{ headerShown: true, title: 'עריכת טופס', headerBackTitle: 'חזרה' }} />
+          <Stack.Screen name="admin/logs" options={{ headerShown: true, title: 'הורדת לוגים', headerBackTitle: 'חזרה' }} />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="sign-in" />
         </Stack.Protected>
       </Stack>
+      {signedIn ? <ActionSheetHost /> : null}
       </AppLockGate>
     </ThemeProvider>
   )

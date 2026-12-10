@@ -20,6 +20,7 @@ export type AuditRow = {
   status: string
   isLocked: boolean
   isMine: boolean
+  isCreator?: boolean
   creatorName: string | null
   inspectors: { id: string; name: string }[]
   /** Client-only: has a save waiting in the device's send queue. */
@@ -99,3 +100,18 @@ export type SystemDashboard = {
   openAudits: AuditRow[]
   recent: AuditRow[]
 }
+
+export type AdminInspector = {
+  id: string
+  name: string
+  email: string | null
+  personalNumber: string
+  role: 'ADMIN' | 'INSPECTOR' | string
+  isMe: boolean
+  createdAudits: number
+  participatedAudits: number
+}
+
+export type AdminCriterion = { id: string; label: string; type: string; order: number; isActive: boolean; answers: number }
+export type AdminCategory = { id: string; name: string; order: number; isArchive: boolean; criteria: AdminCriterion[] }
+export type AdminResult = { ok: boolean; message?: string; error?: string }

@@ -7,7 +7,7 @@ import { API_URL } from '@/api/config'
 import { endpoints } from '@/api/endpoints'
 import { useAuth, useUser } from '@/auth/auth-context'
 import { Screen } from '@/components/screen'
-import { AppText, Badge, Button, Card, Field, Icon, Segmented } from '@/components/ui'
+import { AppText, Badge, Button, Card, Field, Icon, Segmented, type IconName } from '@/components/ui'
 import { formatDateTime } from '@/lib/format'
 import { applyUpdate, checkAndFetchUpdate, versionInfo } from '@/lib/updates'
 import { clearCache } from '@/offline/cache'
@@ -44,6 +44,30 @@ function SwitchRow({ title, subtitle, value, onChange }: { title: string; subtit
         ) : null}
       </View>
       <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.primary, false: colors.border }} thumbColor="#fff" />
+    </Pressable>
+  )
+}
+
+function NavRow({ icon, title, subtitle, onPress }: { icon: IconName; title: string; subtitle: string; onPress: () => void }) {
+  const { colors } = useAppTheme()
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      android_ripple={{ color: 'rgba(0,0,0,0.06)' }}
+      style={({ pressed }) => [styles.navRow, { opacity: pressed ? 0.7 : 1 }]}>
+      <View style={[styles.navIcon, { backgroundColor: colors.adminSoft }]}>
+        <Icon name={icon} size={20} color={colors.admin} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <AppText variant="label" style={{ fontSize: 15 }}>
+          {title}
+        </AppText>
+        <AppText variant="caption" muted>
+          {subtitle}
+        </AppText>
+      </View>
+      <Icon name="chevron-back" size={18} color={colors.textMuted} />
     </Pressable>
   )
 }
@@ -265,6 +289,16 @@ export default function SettingsScreen() {
         <Button title="שמירת שינויים" onPress={save} loading={saving} disabled={!dirty} />
       </Card>
 
+      {user.isAdmin ? (
+        <Section title="ניהול">
+          <View style={{ gap: 2, marginHorizontal: -6 }}>
+            <NavRow icon="people-outline" title="ניהול מבקרים" subtitle="הוספה, הרשאות ומחיקה" onPress={() => router.push('/admin/inspectors')} />
+            <NavRow icon="options-outline" title="עריכת טופס" subtitle="קטגוריות וקריטריונים של הביקורת" onPress={() => router.push('/admin/form')} />
+            <NavRow icon="download-outline" title="הורדת לוגים" subtitle="יומן פעולות המערכת (CSV / JSONL)" onPress={() => router.push('/admin/logs')} />
+          </View>
+        </Section>
+      ) : null}
+
       <Section title="נעילת אפליקציה">
         <SwitchRow
           title={Platform.OS === 'ios' ? 'נעילה עם Face ID / קוד מכשיר' : 'נעילה עם טביעת אצבע / קוד מכשיר'}
@@ -347,6 +381,8 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
+  navRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 6, borderRadius: 12 },
+  navIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   profileHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   avatar: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },

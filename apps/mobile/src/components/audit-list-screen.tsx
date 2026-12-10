@@ -5,6 +5,7 @@ import type { AuditRow } from '@/api/types'
 import { AuditRowCard } from '@/components/audit-row'
 import { Screen, SkeletonList } from '@/components/screen'
 import { Button, EmptyState, ErrorBanner, Icon, Segmented } from '@/components/ui'
+import { fromRow, useAuditActions } from '@/features/audit-actions'
 import { isOpen } from '@/lib/format'
 import { useFocusData } from '@/lib/use-async'
 import { useUser } from '@/auth/auth-context'
@@ -34,6 +35,7 @@ export function AuditListScreen({
     () => (serverData || outbox.length ? withPending(serverData ?? [], outbox, user.name) : null),
     [serverData, outbox, user.name],
   )
+  const auditActions = useAuditActions({ onChanged: () => refresh(), onDeleted: () => refresh() })
   const [tab, setTab] = useState<Tab>(initialTab)
   const [query, setQuery] = useState('')
 
@@ -100,11 +102,25 @@ export function AuditListScreen({
         />
       ) : (
         <View style={{ gap: 10 }}>
-          {visible.map((a) => (
-            <AuditRowCard key={a.id} audit={a} showUpdated={tab === 'drafts'} />
-          ))}
+          {visible.map((a) => {
+            const target = fromRow(a, user.isAdmin)
+            return (
+              <AuditRowCard
+                key={a.id}
+                audit={a}
+                showUpdated={tab === 'drafts'}
+                actions={{
+                  canDelete: target.canDelete,
+                  busy: auditActions.busy?.id === a.id ? auditActions.busy.action : null,
+                  onAction: (action) => auditActions.handlers[action](target),
+                  onMenu: () => auditActions.openMenu(target),
+                }}
+              />
+            )
+          })}
         </View>
       )}
+      {auditActions.sheets}
     </Screen>
   )
 }

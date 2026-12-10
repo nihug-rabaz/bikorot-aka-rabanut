@@ -3,6 +3,7 @@ import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native'
 import type { Criterion, GeneralDetails, InspectorOption } from '@/api/types'
 import { AppText, Card, Field, Icon, type IconName } from '@/components/ui'
 import { formatDate } from '@/lib/format'
+import { formatHebrewDate } from '@/lib/hebrew-date'
 import { useAppTheme } from '@/theme/theme-context'
 
 type Option = { value: string; label: string; icon: IconName; tone: 'success' | 'danger' | 'warning' }
@@ -178,6 +179,12 @@ export function GeneralDetailsSection({
             <AppText>{formatDate(details.date)}</AppText>
           </Pressable>
         )}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: -6 }}>
+          <Icon name="moon-outline" size={14} color={colors.textMuted} />
+          <AppText variant="caption" muted>
+            {formatHebrewDate(details.date)}
+          </AppText>
+        </View>
 
         {GENERAL_FIELDS.map((f) => (
           <Field

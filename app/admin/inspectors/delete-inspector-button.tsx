@@ -31,7 +31,11 @@ export function DeleteInspectorButton({ inspectorId }: DeleteInspectorButtonProp
     event.preventDefault()
     startTransition(async () => {
       try {
-        await deleteInspector(inspectorId)
+        const result = await deleteInspector(inspectorId)
+        if (!result.ok) {
+          toast.error(result.error ?? "מחיקת המבקר נכשלה")
+          return
+        }
         router.refresh()
         toast.success("המבקר נמחק")
         setOpen(false)

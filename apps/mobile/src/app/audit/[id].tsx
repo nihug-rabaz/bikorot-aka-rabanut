@@ -1,15 +1,14 @@
-import { notify } from '@/lib/alert'
 import { router, Stack, useLocalSearchParams, useNavigation, usePreventRemove } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { endpoints, exportAuditDocx } from '@/api/endpoints'
+import { endpoints } from '@/api/endpoints'
+import { useAuditActions, type ActionableAudit } from '@/features/audit-actions'
 import type { Answers, AuditDetail, FormDefinition, GeneralDetails } from '@/api/types'
 import { AppText, Badge, Button, EmptyState, Icon } from '@/components/ui'
 import { CriterionField, GeneralDetailsSection } from '@/features/audit-form/fields'
 import { isOpen } from '@/lib/format'
-import { isLocalId, localAuditDetail, pendingFor, removeOutboxItem, resolveId, useOutbox } from '@/offline/outbox'
-import { canReachServer } from '@/offline/state'
+import { isLocalId, localAuditDetail, pendingFor, resolveId, useOutbox } from '@/offline/outbox'
 import { saveAudit } from '@/offline/sync'
 import { useAppTheme } from '@/theme/theme-context'
 
@@ -50,7 +49,7 @@ export default function AuditScreen() {
   const [tab, setTab] = useState(GENERAL_TAB)
 
   const [saving, setSaving] = useState(false)
-  const [busyAction, setBusyAction] = useState<'unlock' | 'lock' | 'export' | 'delete' | 'resume' | null>(null)
+  const [inspectorIdsSynced, setInspectorIdsSynced] = useState<string[] | null>(null)
 
   const outbox = useOutbox()
   const queued = !!audit && outbox.some((i) => i.auditId === audit.id)
@@ -162,101 +161,45 @@ export default function AuditScreen() {
     ])
   })
 
-  const runAction = async (action: NonNullable<typeof busyAction>, fn: () => Promise<void>) => {
-    setBusyAction(action)
-    try {
-      await fn()
-    } catch (e) {
-      notify('הפעולה נכשלה', e instanceof Error ? e.message : 'נסה שוב.')
-    } finally {
-      setBusyAction(null)
-    }
+  const auditActions = useAuditActions({
+    openAfterResume: false,
+    // Lock / export / share work on the server copy: save unsaved edits first.
+    beforeServerAction: async (action) => (action === 'delete' || action === 'resume' || !dirty ? true : save()),
+    onChanged: (_id, patch) =>
+      setAudit((a) =>
+        a
+          ? {
+              ...a,
+              ...(patch.status !== undefined ? { status: patch.status } : null),
+              ...(patch.isLocked !== undefined ? { isLocked: patch.isLocked } : null),
+              ...(patch.inspectorIds ? { selectedInspectorIds: patch.inspectorIds } : null),
+            }
+          : a,
+      ),
+    onDeleted: () => {
+      setDirty(false)
+      afterRender(() => router.back())
+    },
+  })
+  if (audit && inspectorIdsSynced !== audit.selectedInspectorIds) {
+    // Sharing from the menu changes the participants: show them in the form too.
+    setInspectorIdsSynced(audit.selectedInspectorIds)
+    if (!dirty) setInspectorIds(audit.selectedInspectorIds)
   }
 
-  const unlock = () =>
-    runAction('unlock', async () => {
-      if (!audit) return
-      await endpoints.setLocked(audit.id, false)
-      setAudit({ ...audit, isLocked: false })
-    })
-
-  const showMenu = () => {
-    if (!audit) return
-    if (isLocal) {
-      Alert.alert(details.unitName || 'ביקורת', 'הביקורת עדיין לא נשלחה לשרת. ייצוא, נעילה ושיתוף יהיו זמינים אחרי השליחה.', [
-        {
-          text: 'מחיקת הטיוטה מהמכשיר',
-          style: 'destructive',
-          onPress: () =>
-            Alert.alert('למחוק את הטיוטה?', 'הביקורת קיימת רק במכשיר הזה ותימחק לצמיתות.', [
-              { text: 'ביטול', style: 'cancel' },
-              {
-                text: 'מחיקה',
-                style: 'destructive',
-                onPress: async () => {
-                  const item = pendingFor(audit.id)
-                  if (item) await removeOutboxItem(item.id)
-                  setDirty(false)
-                  afterRender(() => router.back())
-                },
-              },
-            ]),
-        },
-        { text: 'סגירה', style: 'cancel' },
-      ])
-      return
-    }
-    if (!canReachServer()) {
-      notify('אין חיבור לשרת', 'ייצוא, נעילה ומחיקה דורשים חיבור. אפשר להמשיך למלא ולשמור — השמירה תישלח כשיהיה חיבור.')
-      return
-    }
-    const options: { text: string; style?: 'destructive' | 'cancel'; onPress?: () => void }[] = [
-      { text: 'ייצוא ל-Word ושיתוף', onPress: () => runAction('export', () => exportAuditDocx(audit.id, details.unitName)) },
-    ]
-    if (!audit.isLocked) {
-      options.push({
-        text: 'סגירה לעריכה (נעילה)',
-        onPress: () =>
-          runAction('lock', async () => {
-            if (dirty && !(await save())) return
-            await endpoints.setLocked(audit.id, true)
-            setAudit({ ...audit, isLocked: true })
-          }),
-      })
-    }
-    if (!isOpen(audit)) {
-      options.push({
-        text: 'החזרה לטיוטה',
-        onPress: () =>
-          runAction('resume', async () => {
-            await endpoints.resume(audit.id)
-            setAudit({ ...audit, status: 'DRAFT', isLocked: false })
-          }),
-      })
-    }
-    if (audit.canDelete) {
-      options.push({
-        text: 'מחיקת הביקורת',
-        style: 'destructive',
-        onPress: () =>
-          Alert.alert('למחוק את הביקורת?', 'הפעולה תמחק את הביקורת לצמיתות.', [
-            { text: 'ביטול', style: 'cancel' },
-            {
-              text: 'מחיקה',
-              style: 'destructive',
-              onPress: () =>
-                runAction('delete', async () => {
-                  await endpoints.deleteAudit(audit.id)
-                  setDirty(false)
-                  afterRender(() => router.back())
-                }),
-            },
-          ]),
-      })
-    }
-    options.push({ text: 'ביטול', style: 'cancel' })
-    Alert.alert(details.unitName || 'ביקורת', undefined, options)
-  }
+  const target: ActionableAudit | null = audit
+    ? {
+        id: audit.id,
+        unitName: details.unitName,
+        status: audit.status,
+        isLocked: audit.isLocked,
+        canDelete: audit.canDelete || isLocal,
+        inspectorIds: audit.selectedInspectorIds,
+      }
+    : null
+  const busyAction = auditActions.busy?.action ?? null
+  const unlock = () => target && auditActions.handlers.lock(target)
+  const showMenu = () => target && auditActions.openMenu(target, { includeOpen: false })
 
   const headerTitle = isNew ? 'ביקורת חדשה' : details.unitName || 'ביקורת'
 
@@ -371,10 +314,11 @@ export default function AuditScreen() {
           </View>
         ) : null}
       </ScrollView>
+      {auditActions.sheets}
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + 10, borderColor: colors.border, backgroundColor: colors.card }]}>
         {readOnly ? (
-          <Button title={busyAction === 'unlock' ? 'מעביר לעריכה…' : 'ערוך'} icon="create-outline" size="lg" loading={busyAction === 'unlock'} onPress={unlock} style={{ flex: 1 }} />
+          <Button title={busyAction === 'lock' ? 'פותח לעריכה…' : 'פתיחה לעריכה'} icon="lock-open-outline" size="lg" loading={busyAction === 'lock'} onPress={unlock} style={{ flex: 1 }} />
         ) : (
           <>
             <Button icon="chevron-forward" variant="outline" size="lg" disabled={index === 0} onPress={() => goTo(index - 1)} style={{ width: 54, paddingHorizontal: 0 }} />
