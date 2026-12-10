@@ -152,13 +152,14 @@ export function Field({
   )
 }
 
-export function Badge({ label, tone }: { label: string; tone: 'draft' | 'sent' | 'locked' | 'admin' }) {
+export function Badge({ label, tone }: { label: string; tone: 'draft' | 'sent' | 'locked' | 'admin' | 'pending' }) {
   const { colors } = useAppTheme()
   const map = {
     draft: { bg: colors.warningSoft, fg: colors.warning },
     sent: { bg: colors.successSoft, fg: colors.success },
     locked: { bg: colors.muted, fg: colors.textMuted },
     admin: { bg: colors.adminSoft, fg: colors.admin },
+    pending: { bg: colors.primarySoft, fg: colors.primary },
   }[tone]
   return (
     <View style={[styles.badge, { backgroundColor: map.bg }]}>

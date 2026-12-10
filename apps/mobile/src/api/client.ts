@@ -1,3 +1,4 @@
+import { prefsStore } from '@/offline/state'
 import { API_URL } from './config'
 
 export class ApiError extends Error {
@@ -25,9 +26,12 @@ export function authHeader(): Record<string, string> {
   return currentToken ? { Authorization: `Bearer ${currentToken}` } : {}
 }
 
+export const OFFLINE_MODE_MESSAGE = 'מצב אופליין ידני פעיל. כבה אותו בהגדרות כדי להתחבר לשרת.'
 const NETWORK_MESSAGE = 'אין חיבור לשרת. בדוק את החיבור לאינטרנט ונסה שוב.'
 
 export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  // Manual offline mode: behave exactly like having no connection (screens fall back to the device copy).
+  if (prefsStore.get().manualOffline) throw new ApiError(0, OFFLINE_MODE_MESSAGE)
   let res: Response
   try {
     res = await fetch(`${API_URL}/api/mobile${path}`, {

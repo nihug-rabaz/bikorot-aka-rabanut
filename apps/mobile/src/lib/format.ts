@@ -29,3 +29,14 @@ export function greeting() {
 export function isOpen(a: { status: string; isLocked: boolean }) {
   return a.status === 'DRAFT' && !a.isLocked
 }
+
+export function formatDateTime(iso: string | Date) {
+  return new Intl.DateTimeFormat('he-IL', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: TZ,
+  }).format(new Date(iso))
+}

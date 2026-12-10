@@ -50,7 +50,20 @@
           "forcesRTL": true
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "האפליקציה משתמשת ב-Face ID כדי לנעול את המידע שבה."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/android-icon-monochrome.png",
+          "color": "#0B57B5"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
@@ -61,6 +74,14 @@
       "eas": {
         "projectId": "70fcbc6a-de5b-4834-a579-8ab7f8c03c8e"
       }
+    },
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/70fcbc6a-de5b-4834-a579-8ab7f8c03c8e",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
     }
   }
 }

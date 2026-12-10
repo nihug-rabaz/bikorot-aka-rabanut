@@ -2,15 +2,17 @@ import { File, Paths } from 'expo-file-system'
 import * as Sharing from 'expo-sharing'
 import { api, ApiError, authHeader } from './client'
 import { API_URL } from './config'
+import { cached } from '@/offline/cache'
 import type { AuditDetail, AuditRow, Dashboard, FormDefinition, Me, SavePayload } from './types'
 
 export const endpoints = {
-  me: () => api<Me>('/me'),
+  me: () => cached('me', () => api<Me>('/me')),
   updateMe: (body: { name: string; personalNumber: string }) => api<Me>('/me', { method: 'PATCH', body }),
-  dashboard: () => api<Dashboard>('/dashboard'),
-  audits: (scope: 'mine' | 'all') => api<{ audits: AuditRow[] }>(`/audits?scope=${scope}`).then((r) => r.audits),
-  form: () => api<FormDefinition>('/form'),
-  audit: (id: string) => api<AuditDetail>(`/audits/${encodeURIComponent(id)}`),
+  dashboard: () => cached('dashboard', () => api<Dashboard>('/dashboard')),
+  audits: (scope: 'mine' | 'all') =>
+    cached(`audits:${scope}`, () => api<{ audits: AuditRow[] }>(`/audits?scope=${scope}`).then((r) => r.audits)),
+  form: () => cached('form', () => api<FormDefinition>('/form')),
+  audit: (id: string) => cached(`audit:${id}`, () => api<AuditDetail>(`/audits/${encodeURIComponent(id)}`)),
   createAudit: (body: SavePayload) => api<{ auditId: string }>('/audits', { method: 'POST', body }),
   updateAudit: (id: string, body: SavePayload) =>
     api<{ auditId: string }>(`/audits/${encodeURIComponent(id)}`, { method: 'PUT', body }),

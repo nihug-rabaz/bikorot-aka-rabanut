@@ -6,7 +6,27 @@ import { API_URL } from '@/api/config'
 import { setApiToken, setUnauthorizedHandler } from '@/api/client'
 import { endpoints } from '@/api/endpoints'
 import type { Me } from '@/api/types'
+import { plainKv } from '@/lib/kv'
 import { KEYS, storage } from '@/lib/storage'
+import { clearCache } from '@/offline/cache'
+import { clearInbox, loadInbox } from '@/offline/inbox'
+import { clearOutbox, loadOutbox } from '@/offline/outbox'
+import { loadOfflineState, setSyncInfo } from '@/offline/state'
+
+const OWNER_KEY = 'session.owner'
+
+/** Removes everything this user kept on the device (cache, send queue, messages). */
+async function wipeLocalData() {
+  await Promise.all([clearCache(), clearOutbox(), clearInbox(), plainKv.remove(OWNER_KEY)])
+  setSyncInfo({ lastSync: null, lastAutoSend: null })
+}
+
+/** Data on the device belongs to one account: a different account starts clean. */
+async function claimDevice(email: string | null) {
+  const owner = await plainKv.get<string>(OWNER_KEY)
+  if (owner && owner !== email) await wipeLocalData()
+  await plainKv.set(OWNER_KEY, email)
+}
 
 type AuthState =
   | { status: 'loading' }
@@ -17,6 +37,7 @@ type AuthState =
 type AuthContextValue = {
   state: AuthState
   signIn: () => Promise<{ ok: true } | { ok: false; error: string }>
+  /** Explicit sign-out: also deletes the data kept on the device. */
   signOut: () => Promise<void>
   refreshUser: () => Promise<void>
   /** Retry restoring the saved session (after launching without a connection). */
@@ -38,19 +59,26 @@ const ERRORS: Record<string, string> = {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({ status: 'loading' })
 
-  const signOut = useCallback(async () => {
+  // Token expired/revoked: back to sign-in, but keep unsent work so it goes out after signing in again.
+  const endSession = useCallback(async () => {
     setApiToken(null)
     await storage.remove(KEYS.token)
     setState({ status: 'signedOut' })
   }, [])
 
+  const signOut = useCallback(async () => {
+    await endSession()
+    await wipeLocalData()
+  }, [endSession])
+
   useEffect(() => {
-    setUnauthorizedHandler(() => void signOut())
+    setUnauthorizedHandler(() => void endSession())
     return () => setUnauthorizedHandler(null)
-  }, [signOut])
+  }, [endSession])
 
   // Restore the saved session on launch.
   const loadSession = useCallback(async () => {
+    await Promise.all([loadOfflineState(), loadOutbox(), loadInbox()]).catch(() => undefined)
     // Development only: EXPO_PUBLIC_DEV_TOKEN lets you test against a local server without Google sign-in.
     // __DEV__ is false in release builds, so this never applies to builds installed by users.
     const devToken = __DEV__ ? process.env.EXPO_PUBLIC_DEV_TOKEN : undefined
@@ -58,9 +86,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!token) return setState({ status: 'signedOut' })
     setApiToken(token)
     try {
+      // Falls back to the copy kept on the device when offline (see offline/cache).
       setState({ status: 'signedIn', user: await endpoints.me() })
     } catch (error) {
-      // A rejected token already triggered signOut(); anything else means we could not reach the server.
+      // A rejected token already ended the session; anything else means no connection and no saved copy.
       if ((error as { status?: number }).status !== 401) setState({ status: 'offline' })
     }
   }, [])
@@ -113,6 +142,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!res.ok || !data?.token || !data.user) {
         return { ok: false, error: ERRORS[data?.error ?? ''] ?? 'ההתחברות נכשלה. נסה שוב.' }
       }
+      await claimDevice(data.user.email)
       await storage.set(KEYS.token, data.token)
       setApiToken(data.token)
       setState({ status: 'signedIn', user: data.user })

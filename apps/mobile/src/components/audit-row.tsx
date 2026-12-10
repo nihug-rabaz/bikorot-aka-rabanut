@@ -31,6 +31,7 @@ export function AuditRowCard({ audit, showUpdated }: { audit: AuditRow; showUpda
           </AppText>
           <Badge label={open ? 'טיוטה' : 'נשלחה'} tone={open ? 'draft' : 'sent'} />
           {audit.isLocked ? <Icon name="lock-closed" size={14} color={colors.textMuted} /> : null}
+          {audit.pending ? <Icon name="cloud-upload-outline" size={16} color={colors.primary} /> : null}
         </View>
         <AppText variant="caption" muted numberOfLines={1}>
           {showUpdated ? `עודכן ${formatRelative(audit.updatedAt)}` : formatDate(audit.date)}

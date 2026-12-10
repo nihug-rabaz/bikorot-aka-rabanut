@@ -1,3 +1,4 @@
+import { notify } from '@/lib/alert'
 import { router, Stack, useLocalSearchParams, useNavigation, usePreventRemove } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native'
@@ -7,6 +8,9 @@ import type { Answers, AuditDetail, FormDefinition, GeneralDetails } from '@/api
 import { AppText, Badge, Button, EmptyState, Icon } from '@/components/ui'
 import { CriterionField, GeneralDetailsSection } from '@/features/audit-form/fields'
 import { isOpen } from '@/lib/format'
+import { isLocalId, localAuditDetail, pendingFor, removeOutboxItem, resolveId, useOutbox } from '@/offline/outbox'
+import { canReachServer } from '@/offline/state'
+import { saveAudit } from '@/offline/sync'
 import { useAppTheme } from '@/theme/theme-context'
 
 const GENERAL_TAB = '__general__'
@@ -48,9 +52,29 @@ export default function AuditScreen() {
   const [saving, setSaving] = useState(false)
   const [busyAction, setBusyAction] = useState<'unlock' | 'lock' | 'export' | 'delete' | 'resume' | null>(null)
 
+  const outbox = useOutbox()
+  const queued = !!audit && outbox.some((i) => i.auditId === audit.id)
+  const isLocal = !!audit && isLocalId(audit.id)
+
   const load = useCallback(async () => {
     try {
-      const [f, a] = await Promise.all([endpoints.form(), isNew ? Promise.resolve(null) : endpoints.audit(id)])
+      // A local audit that has since reached the server: open the server copy.
+      if (!isNew && resolveId(id) !== id) {
+        afterRender(() => router.replace({ pathname: '/audit/[id]', params: { id: resolveId(id) } }))
+        return
+      }
+      const pending = isNew ? undefined : pendingFor(id)
+      const loadAudit = async () => {
+        if (isNew) return null
+        if (isLocalId(id)) {
+          if (!pending) throw new Error('הביקורת לא נמצאה במכשיר.')
+          return localAuditDetail(pending)
+        }
+        const a = await endpoints.audit(id)
+        // Unsent edits on this device are newer than the server copy.
+        return pending ? { ...a, generalDetails: pending.payload.generalDetails, answers: pending.payload.answers, selectedInspectorIds: pending.payload.selectedInspectorIds } : a
+      }
+      const [f, a] = await Promise.all([endpoints.form(), loadAudit()])
       setForm(f)
       if (a) {
         setAudit(a)
@@ -90,25 +114,27 @@ export default function AuditScreen() {
     if (saving) return false
     if (!details.unitName.trim()) {
       goTo(0)
-      Alert.alert('חסר שם יחידה', 'יש למלא את שם היחידה לפני השמירה.')
+      Alert.alert('חסר שם יחידה', 'יש למלא את שם היחידה לפני השמירה.', [{ text: 'סגירה' }])
       return false
     }
     setSaving(true)
     try {
       const payload = { generalDetails: details, answers, selectedInspectorIds: inspectorIds }
-      if (isNew || !audit) {
-        const { auditId } = await endpoints.createAudit(payload)
-        setDirty(false)
-        // Swap "new" for the saved audit so further saves update it.
-        if (!leaving) afterRender(() => router.replace({ pathname: '/audit/[id]', params: { id: auditId } }))
+      // Sent now when possible, otherwise kept (encrypted) on the device and sent later.
+      const result = await saveAudit(isNew || !audit ? null : audit.id, payload)
+      setDirty(false)
+      if (isNew || !audit || result.auditId !== audit.id) {
+        // Swap "new" (or a local id the server just replaced) for the saved audit so further saves update it.
+        if (!leaving) afterRender(() => router.replace({ pathname: '/audit/[id]', params: { id: result.auditId } }))
       } else {
-        await endpoints.updateAudit(audit.id, payload)
-        setDirty(false)
         setAudit({ ...audit, updatedAt: new Date().toISOString() })
+      }
+      if (result.queued && !leaving) {
+        Alert.alert('נשמר במכשיר', 'אין כרגע אפשרות לשלוח לשרת. הביקורת נשמרה מוצפנת במכשיר ותישלח אוטומטית כשאפשר.', [{ text: 'הבנתי' }])
       }
       return true
     } catch (e) {
-      Alert.alert('השמירה נכשלה', e instanceof Error ? e.message : 'נסה שוב.')
+      Alert.alert('השמירה נכשלה', e instanceof Error ? e.message : 'נסה שוב.', [{ text: 'סגירה' }])
       return false
     } finally {
       setSaving(false)
@@ -141,7 +167,7 @@ export default function AuditScreen() {
     try {
       await fn()
     } catch (e) {
-      Alert.alert('הפעולה נכשלה', e instanceof Error ? e.message : 'נסה שוב.')
+      notify('הפעולה נכשלה', e instanceof Error ? e.message : 'נסה שוב.')
     } finally {
       setBusyAction(null)
     }
@@ -156,6 +182,34 @@ export default function AuditScreen() {
 
   const showMenu = () => {
     if (!audit) return
+    if (isLocal) {
+      Alert.alert(details.unitName || 'ביקורת', 'הביקורת עדיין לא נשלחה לשרת. ייצוא, נעילה ושיתוף יהיו זמינים אחרי השליחה.', [
+        {
+          text: 'מחיקת הטיוטה מהמכשיר',
+          style: 'destructive',
+          onPress: () =>
+            Alert.alert('למחוק את הטיוטה?', 'הביקורת קיימת רק במכשיר הזה ותימחק לצמיתות.', [
+              { text: 'ביטול', style: 'cancel' },
+              {
+                text: 'מחיקה',
+                style: 'destructive',
+                onPress: async () => {
+                  const item = pendingFor(audit.id)
+                  if (item) await removeOutboxItem(item.id)
+                  setDirty(false)
+                  afterRender(() => router.back())
+                },
+              },
+            ]),
+        },
+        { text: 'סגירה', style: 'cancel' },
+      ])
+      return
+    }
+    if (!canReachServer()) {
+      notify('אין חיבור לשרת', 'ייצוא, נעילה ומחיקה דורשים חיבור. אפשר להמשיך למלא ולשמור — השמירה תישלח כשיהיה חיבור.')
+      return
+    }
     const options: { text: string; style?: 'destructive' | 'cancel'; onPress?: () => void }[] = [
       { text: 'ייצוא ל-Word ושיתוף', onPress: () => runAction('export', () => exportAuditDocx(audit.id, details.unitName)) },
     ]
@@ -270,6 +324,7 @@ export default function AuditScreen() {
           <View style={styles.statusRow}>
             <Badge label={isOpen(audit) ? 'טיוטה' : 'נשלחה'} tone={isOpen(audit) ? 'draft' : 'sent'} />
             {audit.isLocked ? <Badge label="נעולה לעריכה" tone="locked" /> : null}
+            {queued ? <Badge label="ממתינה לשליחה" tone="pending" /> : null}
             {dirty ? (
               <AppText variant="caption" color={colors.warning}>
                 ● שינויים שלא נשמרו

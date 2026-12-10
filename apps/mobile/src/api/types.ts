@@ -22,6 +22,8 @@ export type AuditRow = {
   isMine: boolean
   creatorName: string | null
   inspectors: { id: string; name: string }[]
+  /** Client-only: has a save waiting in the device's send queue. */
+  pending?: boolean
 }
 
 export type Dashboard = {

@@ -6,6 +6,8 @@ import { I18nManager, View } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { AuthProvider, useAuth } from '@/auth/auth-context'
 import { AppText, Button, EmptyState } from '@/components/ui'
+import { SessionServices } from '@/offline/services'
+import { AppLockGate } from '@/security/app-lock'
 import { AppThemeProvider, useAppTheme } from '@/theme/theme-context'
 
 // Hebrew UI: production builds are forced RTL by the expo-localization plugin (app.json).
@@ -53,15 +55,20 @@ function RootNavigator() {
   return (
     <ThemeProvider value={theme}>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      {signedIn ? <SessionServices /> : null}
+      <AppLockGate active={signedIn}>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="audit/[id]" options={{ headerShown: true, title: '', headerBackTitle: 'חזרה' }} />
+          <Stack.Screen name="pending" options={{ headerShown: true, title: 'פעולות ממתינות', headerBackTitle: 'חזרה' }} />
+          <Stack.Screen name="notifications" options={{ headerShown: true, title: 'הודעות', headerBackTitle: 'חזרה' }} />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="sign-in" />
         </Stack.Protected>
       </Stack>
+      </AppLockGate>
     </ThemeProvider>
   )
 }

@@ -7,6 +7,8 @@ import { Screen, SkeletonList } from '@/components/screen'
 import { Button, EmptyState, ErrorBanner, Icon, Segmented } from '@/components/ui'
 import { isOpen } from '@/lib/format'
 import { useFocusData } from '@/lib/use-async'
+import { useUser } from '@/auth/auth-context'
+import { useOutbox, withPending } from '@/offline/outbox'
 import { useAppTheme } from '@/theme/theme-context'
 
 type Tab = 'drafts' | 'sent' | 'all'
@@ -24,7 +26,14 @@ export function AuditListScreen({
   initialTab?: Tab
 }) {
   const { colors } = useAppTheme()
-  const { data, error, refreshing, refresh } = useFocusData(load)
+  const { data: serverData, error, refreshing, refresh } = useFocusData(load)
+  const outbox = useOutbox()
+  const user = useUser()
+  // Saves still waiting on this device show up in the list right away.
+  const data = useMemo(
+    () => (serverData || outbox.length ? withPending(serverData ?? [], outbox, user.name) : null),
+    [serverData, outbox, user.name],
+  )
   const [tab, setTab] = useState<Tab>(initialTab)
   const [query, setQuery] = useState('')
 

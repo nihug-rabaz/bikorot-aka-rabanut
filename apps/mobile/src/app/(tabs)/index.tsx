@@ -6,6 +6,9 @@ import { Screen, SkeletonList } from '@/components/screen'
 import { AppText, Button, Card, EmptyState, ErrorBanner, Icon, type IconName } from '@/components/ui'
 import { greeting } from '@/lib/format'
 import { useFocusData } from '@/lib/use-async'
+import { useUser } from '@/auth/auth-context'
+import { useOutbox, withPending } from '@/offline/outbox'
+import { sendBlocker, useNet, usePrefs } from '@/offline/state'
 import { useAppTheme } from '@/theme/theme-context'
 
 function Stat({ label, value, icon, color, soft, onPress }: { label: string; value: number | string; icon: IconName; color: string; soft: string; onPress: () => void }) {
@@ -35,6 +38,13 @@ export default function HomeScreen() {
   const { colors } = useAppTheme()
   const { data, error, refreshing, refresh } = useFocusData(endpoints.dashboard)
   const firstName = data?.name.split(' ')[0] ?? ''
+  const user = useUser()
+  const outbox = useOutbox()
+  usePrefs()
+  const net = useNet()
+  const blocker = sendBlocker()
+  const offline = blocker === 'manualOffline' || !net.connected
+  const openAudits = data ? withPending(data.openAudits, outbox, user.name) : []
 
   return (
     <Screen title={`${greeting()}${firstName ? `, ${firstName}` : ''}`} subtitle="ביקורת אכ״א · הרבנות הצבאית" refreshing={refreshing} onRefresh={refresh}>
@@ -56,6 +66,23 @@ export default function HomeScreen() {
           <Icon name="add" size={28} color={colors.primary} />
         </View>
       </Pressable>
+
+      {outbox.length > 0 || offline ? (
+        <Pressable
+          onPress={() => router.push('/pending')}
+          style={[styles.reminder, { backgroundColor: colors.primarySoft, borderColor: colors.primary }]}>
+          <Icon name={outbox.length > 0 ? 'cloud-upload-outline' : 'cloud-offline-outline'} color={colors.primary} />
+          <AppText style={{ flex: 1 }}>
+            {outbox.length === 1
+              ? 'ביקורת אחת שמורה במכשיר וממתינה לשליחה'
+              : outbox.length > 1
+                ? `${outbox.length} ביקורות שמורות במכשיר וממתינות לשליחה`
+                : 'עובדים ללא חיבור — שמירות יישמרו במכשיר'}
+            {outbox.length > 0 && blocker ? ' (השליחה ממתינה)' : ''}
+          </AppText>
+          <Icon name="chevron-back" size={18} color={colors.primary} />
+        </Pressable>
+      ) : null}
 
       {data && data.staleDrafts > 0 ? (
         <Pressable
@@ -88,13 +115,13 @@ export default function HomeScreen() {
             <AppText variant="heading">{data.isAdmin ? 'ביקורות פתוחות במערכת' : 'הטיוטות שלי'}</AppText>
             <Button title="הכל" variant="ghost" onPress={() => router.navigate(data.isAdmin ? '/history' : '/my-audits')} />
           </View>
-          {data.openAudits.length === 0 ? (
+          {openAudits.length === 0 ? (
             <Card>
               <EmptyState icon="checkmark-done-outline" title="אין ביקורות פתוחות" subtitle="כל הביקורות הושלמו ונשלחו." />
             </Card>
           ) : (
             <View style={{ gap: 10 }}>
-              {data.openAudits.map((a) => (
+              {openAudits.map((a) => (
                 <AuditRowCard key={a.id} audit={a} showUpdated />
               ))}
             </View>
