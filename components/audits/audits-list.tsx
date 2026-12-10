@@ -131,7 +131,7 @@ export function AuditsList({ audits, allInspectors }: AuditsListProps) {
               "group transition-all hover:shadow-md border-r-4",
               audit.status === "DRAFT" ? "border-r-orange-400" : "border-r-green-500",
               !audit.isLocked && audit.status !== "DRAFT" && "bg-muted/40",
-              audit.isLocked && "opacity-80 bg-slate-50"
+              audit.isLocked && "opacity-80 bg-slate-50 dark:bg-muted/40"
             )}
           >
             <CardContent className="p-4">

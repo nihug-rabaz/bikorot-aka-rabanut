@@ -22,7 +22,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-dvh">
-      <main className="min-w-0 flex-1 pt-14 md:pt-0 md:pr-[12rem]">{children}</main>
+      <main className="min-w-0 flex-1 pt-14 md:pt-0 md:pr-[15rem]">{children}</main>
       <Sidebar />
     </div>
   )

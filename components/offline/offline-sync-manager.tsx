@@ -3,6 +3,7 @@
 import { useEffect } from "react"
 import { toast } from "sonner"
 import { syncOfflineData } from "@/app/lib/offline/sync-engine"
+import { notifyInBackground, readPrefs } from "@/lib/preferences"
 
 const log = (...args: unknown[]) => {
   if (process.env.NODE_ENV === "development") console.log(...args)
@@ -18,7 +19,8 @@ export function OfflineSyncManager() {
       const result = await syncOfflineData(undefined, [], { pushDirty: true })
       if (cancelled) return
       if (result.status === "synced" && result.pushedPendingSaves) {
-        toast.success("נתונים שנשמרו מקומית שודרו לשרת")
+        if (readPrefs().syncToasts) toast.success("נתונים שנשמרו מקומית שודרו לשרת")
+        notifyInBackground("ביקורת אכ\"א", "נתונים שנשמרו במצב לא מקוון הועלו לשרת")
         log("[OfflineSyncManager] pending saves pushed")
       }
     }

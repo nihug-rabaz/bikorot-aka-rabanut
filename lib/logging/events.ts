@@ -3,6 +3,9 @@ export const LOG_EVENTS = {
   authLoginFailure: "AUTH_LOGIN_FAILURE",
   authAccessDenied: "AUTH_ACCESS_DENIED",
 
+  profileUpdateSuccess: "PROFILE_UPDATE_SUCCESS",
+  profileUpdateFailure: "PROFILE_UPDATE_FAILURE",
+
   adminInspectorCreateSuccess: "ADMIN_INSPECTOR_CREATE_SUCCESS",
   adminInspectorCreateFailure: "ADMIN_INSPECTOR_CREATE_FAILURE",
   adminInspectorDeleteSuccess: "ADMIN_INSPECTOR_DELETE_SUCCESS",

@@ -83,12 +83,17 @@ export const authOptions: NextAuthOptions = {
         return false
       }
     },
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger, session }) {
       if (user?.email) {
         const inspector = await prisma.inspector.findFirst({
-          where: { email: user.email },
+          where: { email: user.email.toLowerCase() },
         });
         token.role = inspector?.role ?? "USER";
+        if (inspector?.name) token.name = inspector.name;
+      }
+      // Profile edits call `useSession().update({ name })` so the new name shows immediately.
+      if (trigger === "update" && typeof session?.name === "string" && session.name.trim()) {
+        token.name = session.name.trim();
       }
       return token;
     },

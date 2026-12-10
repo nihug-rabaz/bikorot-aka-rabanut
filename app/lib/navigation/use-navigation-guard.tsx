@@ -42,9 +42,11 @@ type NavigationGuardContextValue = {
 
 const NavigationGuardContext = createContext<NavigationGuardContextValue | null>(null)
 
+export const NEW_AUDIT_PATH = "/audit/new"
+
 function withFreshIntent(target: string) {
-  if (target !== "/") return target
-  return `/?fresh=${Date.now()}`
+  if (target !== NEW_AUDIT_PATH) return target
+  return `${NEW_AUDIT_PATH}?fresh=${Date.now()}`
 }
 
 export function NavigationGuardProvider({ children }: { children: ReactNode }) {

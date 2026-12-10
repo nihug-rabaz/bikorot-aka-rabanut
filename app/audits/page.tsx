@@ -6,7 +6,8 @@ import { prisma } from "@/lib/prisma"
 import { authOptions } from "@/lib/auth"
 import { AuditsList } from "@/components/audits/audits-list"
 import { Button } from "@/components/ui/button"
-import { ArrowRight } from "lucide-react"
+import { FilePlus2 } from "lucide-react"
+import { PageHeader } from "@/components/page-header"
 
 export default async function AuditsPage() {
   const session = await getServerSession(authOptions)
@@ -57,23 +58,20 @@ export default async function AuditsPage() {
   }))
 
   return (
-    <div className="min-h-dvh bg-muted/20" dir="rtl">
-      <header className="border-b bg-card px-6 py-4 sticky top-0 z-10 shadow-sm">
-        <div className="flex items-center justify-between max-w-7xl mx-auto">
-          <div className="flex flex-col">
-            <h1 className="text-2xl font-black text-foreground">ניהול ביקורות</h1>
-            <p className="text-xs text-muted-foreground font-medium">מעקב, עריכה וייצוא נתונים</p>
-          </div>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" asChild>
-              <Link href="/" className="gap-2">
-                <ArrowRight className="size-4" />
-                ביקורת חדשה
-              </Link>
-            </Button>
-          </div>
-        </div>
-      </header>
+    <div className="min-h-dvh bg-muted/30" dir="rtl">
+      <PageHeader
+        wide
+        title="היסטוריית ביקורות"
+        description="מעקב, עריכה, נעילה וייצוא"
+        action={
+          <Button size="sm" asChild>
+            <Link href="/audit/new" className="gap-2">
+              <FilePlus2 className="size-4" />
+              ביקורת חדשה
+            </Link>
+          </Button>
+        }
+      />
 
       <main className="max-w-7xl mx-auto py-6 px-4">
         <AuditsList audits={serialized} allInspectors={allInspectors.map((i) => ({ id: i.id, name: i.name }))} />
