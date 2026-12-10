@@ -26,7 +26,7 @@ export default function AdminLogsScreen() {
     }
     setBusy(mode)
     try {
-      const stamp = new Date().toISOString().slice(0, 10)
+      const stamp = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date())
       const file = await downloadToCache(`/admin/logs?days=${days}&format=${format}`, `app-logs-${days}d-${stamp}.${format}`)
       if (mode === 'share') await shareFile(file, MIME[format], 'שיתוף קובץ הלוגים')
       else if (await saveFileToDevice(file, MIME[format], { chooseFolder })) toast('קובץ הלוגים נשמר במכשיר')

@@ -106,7 +106,7 @@ export function useAuditActions({
       actions: [
         {
           label: 'הורדה למכשיר',
-          description: 'שמירת קובץ ה-Word בתיקייה במכשיר (למשל הורדות)',
+          description: 'שמירת קובץ ה-Word בתיקייה שתבחר במכשיר',
           icon: 'download-outline',
           tone: 'primary',
           onPress: () => void run(audit, 'export', () => exportWord(audit, 'save')),
@@ -276,7 +276,7 @@ function InspectorShareSheetBody({ audit, onClose, onSaved }: { audit: Actionabl
       visible
       onClose={onClose}
       title="שיתוף עם מבקרים"
-      subtitle={`${audit.unitName || 'ביקורת'} · ${selected.length} מבקרים`}
+      subtitle={`${audit.unitName || 'ביקורת'} · ${selected.length === 1 ? 'מבקר אחד' : `${selected.length} מבקרים`}`}
       footer={<Button title={saving ? 'שומר…' : 'שמירה'} icon="checkmark" size="lg" loading={saving} disabled={!changed} onPress={() => void save()} />}>
       <View style={[styles.search, { backgroundColor: colors.muted }]}>
         <Icon name="search" size={18} color={colors.textMuted} />

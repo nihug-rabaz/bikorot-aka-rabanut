@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Animated, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
+import { Animated, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useAppTheme } from '@/theme/theme-context'
 import { AppText, Icon, type IconName } from './ui'
@@ -22,9 +22,7 @@ export function Sheet({
 }) {
   const { colors } = useAppTheme()
   const insets = useSafeAreaInsets()
-  const { height } = useWindowDimensions()
   const [anim] = useState(() => new Animated.Value(0))
-
   useEffect(() => {
     if (!visible) return
     anim.setValue(0)
@@ -33,6 +31,8 @@ export function Sheet({
 
   return (
     <Modal visible={visible} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+      {/* Android shrinks this container when the keyboard opens, so the sheet stays above it. */}
+      <View style={styles.container}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="סגירה" />
       <Animated.View
         style={[
@@ -40,7 +40,7 @@ export function Sheet({
           {
             backgroundColor: colors.card,
             paddingBottom: insets.bottom + 12,
-            maxHeight: height * 0.88,
+            maxHeight: '92%',
             transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [400, 0] }) }],
           },
         ]}>
@@ -57,11 +57,12 @@ export function Sheet({
             ) : null}
           </View>
         ) : null}
-        <ScrollView bounces={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 16, gap: 4 }}>
+        <ScrollView style={{ flexShrink: 1 }} bounces={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 16, gap: 4 }}>
           {children}
         </ScrollView>
         {footer ? <View style={styles.footer}>{footer}</View> : null}
       </Animated.View>
+      </View>
     </Modal>
   )
 }
@@ -143,11 +144,8 @@ export function ActionSheetHost() {
 
 const styles = StyleSheet.create({
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.45)' },
+  container: { flex: 1, justifyContent: 'flex-end' },
   sheet: {
-    position: 'absolute',
-    start: 0,
-    end: 0,
-    bottom: 0,
     borderTopStartRadius: 24,
     borderTopEndRadius: 24,
     paddingTop: 8,

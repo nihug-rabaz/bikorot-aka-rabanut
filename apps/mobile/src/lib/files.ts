@@ -1,4 +1,5 @@
 import { Directory, File, Paths } from 'expo-file-system'
+import { Platform } from 'react-native'
 import * as Sharing from 'expo-sharing'
 import { ApiError, authHeader } from '@/api/client'
 import { API_URL } from '@/api/config'
@@ -6,6 +7,9 @@ import { plainKv } from './kv'
 
 export const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 const SAVE_DIR_KEY = 'files:saveDir'
+/** Android opens the folder picker in Documents (Android won't let apps pick the storage root or Download itself). */
+const DOWNLOADS_URI =
+  Platform.OS === 'android' ? 'content://com.android.externalstorage.documents/document/primary%3ADocuments' : undefined
 
 export const safeFileName = (name: string, fallback = 'קובץ') =>
   (name || fallback).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || fallback
@@ -50,7 +54,7 @@ export async function saveFileToDevice(file: File, mimeType: string, { chooseFol
       // Folder permission was revoked or the folder is gone: ask again.
     }
   }
-  const dir = await Directory.pickDirectoryAsync().catch(() => null)
+  const dir = await Directory.pickDirectoryAsync(DOWNLOADS_URI).catch(() => null)
   if (!dir) return false
   await writeInto(dir, file, mimeType)
   await plainKv.set(SAVE_DIR_KEY, dir.uri)
