@@ -3,12 +3,13 @@ import * as Sharing from 'expo-sharing'
 import { api, ApiError, authHeader } from './client'
 import { API_URL } from './config'
 import { cached } from '@/offline/cache'
-import type { AuditDetail, AuditRow, Dashboard, FormDefinition, Me, SavePayload } from './types'
+import type { AuditDetail, AuditRow, Dashboard, FormDefinition, Me, SavePayload, SystemDashboard } from './types'
 
 export const endpoints = {
   me: () => cached('me', () => api<Me>('/me')),
   updateMe: (body: { name: string; personalNumber: string }) => api<Me>('/me', { method: 'PATCH', body }),
   dashboard: () => cached('dashboard', () => api<Dashboard>('/dashboard')),
+  systemDashboard: () => cached('dashboard:system', () => api<SystemDashboard>('/dashboard/system')),
   audits: (scope: 'mine' | 'all') =>
     cached(`audits:${scope}`, () => api<{ audits: AuditRow[] }>(`/audits?scope=${scope}`).then((r) => r.audits)),
   form: () => cached('form', () => api<FormDefinition>('/form')),

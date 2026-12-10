@@ -28,6 +28,8 @@ import {
 } from "@/lib/audits/scope"
 import { AuditRowCard, formatRelative, StatusBadge } from "@/components/audits/audit-row-card"
 import { DraftReminder } from "@/components/dashboard/draft-reminder"
+import { SystemDashboardView } from "@/components/dashboard/system-dashboard"
+import { getSystemDashboard } from "@/lib/audits/system-dashboard"
 import { cn } from "@/lib/utils"
 
 function greeting(hour: number) {
@@ -37,10 +39,13 @@ function greeting(hour: number) {
   return "לילה טוב"
 }
 
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
   const session = await getServerSession(authOptions)
   const isAdmin = isAdminSession(session)
   const inspector = await getCurrentInspector(session)
+  // Admins switch between their own audits ("שלי", default) and the whole system ("מערכת").
+  const view = isAdmin && (await searchParams).view === "system" ? "system" : "mine"
+  const system = view === "system" ? await getSystemDashboard(inspector?.id) : null
 
   const mine = await prisma.audit.findMany({
     where: myAuditsWhere(inspector?.id),
@@ -49,17 +54,6 @@ export default async function DashboardPage() {
   })
   const myAudits = mine.map((a) => serializeAudit(a, inspector?.id))
 
-  // Admins also see every open audit in the system (not just their own).
-  const systemOpen = isAdmin
-    ? (
-        await prisma.audit.findMany({
-          where: { status: "DRAFT", isLocked: false },
-          include: auditListInclude,
-          orderBy: { updatedAt: "desc" },
-          take: 8,
-        })
-      ).map((a) => serializeAudit(a, inspector?.id))
-    : []
   const systemOpenCount = isAdmin ? await prisma.audit.count({ where: { status: "DRAFT", isLocked: false } }) : 0
 
   const myOpen = myAudits.filter(isOpenAudit)
@@ -74,7 +68,7 @@ export default async function DashboardPage() {
   const now = new Date()
   const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: "Asia/Jerusalem" }).format(now))
   const firstName = (inspector?.name ?? session?.user?.name ?? "").split(" ")[0]
-  const openList = isAdmin ? systemOpen : myOpen.slice(0, 6)
+  const openList = myOpen.slice(0, 6)
 
   const stats: { label: string; value: number; hint: string; icon: LucideIcon; tone: string; href: string }[] = [
     { label: "טיוטות פתוחות", value: myOpen.length, hint: "ממתינות להשלמה", icon: FilePenLine, tone: "amber", href: "/my-audits?tab=drafts" },
@@ -82,7 +76,7 @@ export default async function DashboardPage() {
     { label: "סה״כ הביקורות שלי", value: myAudits.length, hint: `${mySent.length} נשלחו`, icon: ClipboardList, tone: "primary", href: "/my-audits" },
   ]
   if (isAdmin) {
-    stats.push({ label: "פתוחות במערכת", value: systemOpenCount, hint: "כל המבקרים", icon: FolderOpen, tone: "violet", href: "/audits" })
+    stats.push({ label: "פתוחות במערכת", value: systemOpenCount, hint: "לתמונת המערכת", icon: FolderOpen, tone: "violet", href: "/?view=system" })
   }
 
   const quickActions: { href: string; label: string; description: string; icon: LucideIcon; primary?: boolean; admin?: boolean }[] = [
@@ -126,6 +120,33 @@ export default async function DashboardPage() {
 
         <DraftReminder count={staleDrafts} />
 
+        {isAdmin ? (
+          <nav aria-label="תצוגת לוח הבקרה" className="inline-flex rounded-xl bg-muted p-1">
+            {(
+              [
+                { id: "mine", label: "הביקורות שלי", href: "/" },
+                { id: "system", label: "תמונת מערכת", href: "/?view=system" },
+              ] as const
+            ).map((t) => (
+              <Link
+                key={t.id}
+                href={t.href}
+                aria-current={view === t.id ? "page" : undefined}
+                className={cn(
+                  "rounded-lg px-4 py-2 text-sm font-bold transition-all active:scale-[0.97]",
+                  view === t.id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {t.label}
+              </Link>
+            ))}
+          </nav>
+        ) : null}
+
+        {system ? (
+          <SystemDashboardView data={system} />
+        ) : (
+        <>
         {/* Stats */}
         <section className={cn("grid grid-cols-2 gap-3 sm:gap-4", isAdmin ? "lg:grid-cols-4" : "lg:grid-cols-3")}>
           {stats.map((s) => (
@@ -159,13 +180,11 @@ export default async function DashboardPage() {
           <section className="space-y-4 lg:col-span-3">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-lg font-bold">{isAdmin ? "ביקורות פתוחות במערכת" : "ביקורות פתוחות"}</h2>
-                <p className="text-xs text-muted-foreground">
-                  {isAdmin ? "טיוטות שעדיין לא נשלחו, של כל המבקרים" : "טיוטות שלך שעדיין לא נשלחו"}
-                </p>
+                <h2 className="text-lg font-bold">ביקורות פתוחות</h2>
+                <p className="text-xs text-muted-foreground">טיוטות שלך שעדיין לא נשלחו</p>
               </div>
               <Link
-                href={isAdmin ? "/audits" : "/my-audits?tab=drafts"}
+                href="/my-audits?tab=drafts"
                 className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
               >
                 לכל הטיוטות
@@ -249,6 +268,8 @@ export default async function DashboardPage() {
             </section>
           </aside>
         </div>
+        </>
+        )}
       </div>
     </div>
   )

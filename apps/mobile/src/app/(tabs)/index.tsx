@@ -1,9 +1,11 @@
 import { router } from 'expo-router'
+import { useCallback, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { endpoints } from '@/api/endpoints'
 import { AuditRowCard } from '@/components/audit-row'
 import { Screen, SkeletonList } from '@/components/screen'
-import { AppText, Button, Card, EmptyState, ErrorBanner, Icon, type IconName } from '@/components/ui'
+import { SystemDashboardView } from '@/components/system-dashboard'
+import { AppText, Button, Card, EmptyState, ErrorBanner, Icon, Segmented, type IconName } from '@/components/ui'
 import { greeting } from '@/lib/format'
 import { useFocusData } from '@/lib/use-async'
 import { useUser } from '@/auth/auth-context'
@@ -36,9 +38,16 @@ function Stat({ label, value, icon, color, soft, onPress }: { label: string; val
 
 export default function HomeScreen() {
   const { colors } = useAppTheme()
-  const { data, error, refreshing, refresh } = useFocusData(endpoints.dashboard)
-  const firstName = data?.name.split(' ')[0] ?? ''
   const user = useUser()
+  const mine = useFocusData(endpoints.dashboard)
+  // Admins switch between their own audits (default) and the whole system.
+  const [view, setView] = useState<'mine' | 'system'>('mine')
+  const loadSystem = useCallback(() => (user.isAdmin ? endpoints.systemDashboard() : Promise.resolve(null)), [user.isAdmin])
+  const system = useFocusData(loadSystem)
+  const showSystem = user.isAdmin && view === 'system'
+  const { data, error } = mine
+  const { refreshing, refresh } = showSystem ? system : mine
+  const firstName = data?.name.split(' ')[0] ?? user.name.split(' ')[0] ?? ''
   const outbox = useOutbox()
   usePrefs()
   const net = useNet()
@@ -48,7 +57,7 @@ export default function HomeScreen() {
 
   return (
     <Screen title={`${greeting()}${firstName ? `, ${firstName}` : ''}`} subtitle="ביקורת אכ״א · הרבנות הצבאית" refreshing={refreshing} onRefresh={refresh}>
-      {error && !data ? <ErrorBanner message={error} onRetry={refresh} /> : null}
+      {error && !data ? <ErrorBanner message={error} onRetry={mine.refresh} /> : null}
 
       <Pressable
         onPress={() => router.push({ pathname: '/audit/[id]', params: { id: 'new' } })}
@@ -98,7 +107,26 @@ export default function HomeScreen() {
         </Pressable>
       ) : null}
 
-      {!data ? (
+      {user.isAdmin ? (
+        <Segmented
+          value={view}
+          onChange={setView}
+          options={[
+            { id: 'mine', label: 'הביקורות שלי' },
+            { id: 'system', label: 'תמונת מערכת' },
+          ]}
+        />
+      ) : null}
+
+      {showSystem ? (
+        system.data ? (
+          <SystemDashboardView data={system.data} />
+        ) : system.error ? (
+          <ErrorBanner message={system.error} onRetry={system.refresh} />
+        ) : (
+          <SkeletonList rows={4} />
+        )
+      ) : !data ? (
         <SkeletonList rows={4} />
       ) : (
         <>
@@ -107,13 +135,13 @@ export default function HomeScreen() {
             <Stat label="נשלחו החודש" value={data.stats.sentThisMonth} icon="checkmark-circle-outline" color={colors.success} soft={colors.successSoft} onPress={() => router.navigate('/my-audits')} />
             <Stat label="סה״כ שלי" value={data.stats.totalMine} icon="clipboard-outline" color={colors.primary} soft={colors.primarySoft} onPress={() => router.navigate('/my-audits')} />
             {data.stats.systemOpen !== null ? (
-              <Stat label="פתוחות במערכת" value={data.stats.systemOpen} icon="folder-open-outline" color={colors.admin} soft={colors.adminSoft} onPress={() => router.navigate('/history')} />
+              <Stat label="פתוחות במערכת" value={data.stats.systemOpen} icon="folder-open-outline" color={colors.admin} soft={colors.adminSoft} onPress={() => setView('system')} />
             ) : null}
           </View>
 
           <View style={styles.sectionHeader}>
-            <AppText variant="heading">{data.isAdmin ? 'ביקורות פתוחות במערכת' : 'הטיוטות שלי'}</AppText>
-            <Button title="הכל" variant="ghost" onPress={() => router.navigate(data.isAdmin ? '/history' : '/my-audits')} />
+            <AppText variant="heading">הטיוטות שלי</AppText>
+            <Button title="הכל" variant="ghost" onPress={() => router.navigate('/my-audits')} />
           </View>
           {openAudits.length === 0 ? (
             <Card>

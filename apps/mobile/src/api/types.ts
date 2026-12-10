@@ -81,3 +81,21 @@ export type SavePayload = {
   answers: Answers
   selectedInspectorIds: string[]
 }
+
+/** Admin-only system-wide dashboard (server: lib/audits/system-dashboard.ts). */
+export type SystemDashboard = {
+  stats: {
+    total: number
+    open: number
+    sent: number
+    sentThisMonth: number
+    createdThisMonth: number
+    staleOpen: number
+    activeInspectors: number
+  }
+  trend: { month: string; label: string; total: number; sent: number }[]
+  scores: { score: string; count: number }[]
+  topInspectors: { id: string; name: string; count: number }[]
+  openAudits: AuditRow[]
+  recent: AuditRow[]
+}

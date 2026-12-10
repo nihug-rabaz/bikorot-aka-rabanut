@@ -22,16 +22,6 @@ export const GET = withMobileUser(async (_req, user) => {
   monthStart.setDate(1)
   monthStart.setHours(0, 0, 0, 0)
 
-  const systemOpen = user.isAdmin
-    ? (
-        await prisma.audit.findMany({
-          where: { status: "DRAFT", isLocked: false },
-          include: auditListInclude,
-          orderBy: { updatedAt: "desc" },
-          take: 8,
-        })
-      ).map((a) => serializeAudit(a, inspectorId))
-    : null
   const systemOpenCount = user.isAdmin ? await prisma.audit.count({ where: { status: "DRAFT", isLocked: false } }) : null
 
   return NextResponse.json({
@@ -45,7 +35,8 @@ export const GET = withMobileUser(async (_req, user) => {
       systemOpen: systemOpenCount,
     },
     staleDrafts: open.filter((a) => Date.now() - new Date(a.updatedAt).getTime() > 3 * 24 * 60 * 60 * 1000).length,
-    openAudits: systemOpen ?? open.slice(0, 6),
+    // Admins get the system-wide view from /api/mobile/dashboard/system.
+    openAudits: open.slice(0, 6),
     recent: mine.slice(0, 5),
   })
 })
